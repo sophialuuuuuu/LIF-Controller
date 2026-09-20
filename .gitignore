@@ -1,0 +1,9 @@
+# OpenLane run outputs (regenerate locally with `openlane config.json`)
+runs/
+
+# Diagrams / layout screenshots (kept locally, not tracked)
+figures/
+The-OpenLane-tool-executes-the-RTL-to-GDSII-flow-commencing-with-synthesis-facilitated.png
+
+# macOS
+.DS_Store
