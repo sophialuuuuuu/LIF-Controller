@@ -4,22 +4,24 @@
  *
  * Pin mapping:
  *
- * ui_in[7:0]   → current[7:0]    輸入：刺激電流低 8-bit
+ * ui_in[7:0]   → current[7:0]    Input: stimulus current, low 8 bits
  *
- * uio[0] 輸入  → load_enable     串列載入觸發
- * uio[1] 輸入  → serial_data     串列資料（MSB first）
- * uio[2] 輸入  → current[8]      刺激電流第 9 bit
- * uio[3] 輸入  → current[9]      刺激電流第 10 bit
- * uio[4] 輸入  → current[10]     刺激電流第 11 bit
- * uio[5] 輸入  → current[11]     刺激電流第 12 bit（最高位）
- * uio[6] 輸出  → spike_out       神經元 spike 信號
- * uio[7] 輸出  → pulse_pos       Biphasic pulse 正相
+ * uio[0] in    → load_enable     Serial parameter-load trigger
+ * uio[1] in    → serial_data     Serial data (MSB first)
+ * uio[2] in    → current[8]      Stimulus current, bit 9
+ * uio[3] in    → current[9]      Stimulus current, bit 10
+ * uio[4] in    → current[10]     Stimulus current, bit 11
+ * uio[5] in    → current[11]     Stimulus current, bit 12 (MSB)
+ * uio[6] out   → spike_out       Neuron spike signal
+ * uio[7] out   → pulse_pos       Biphasic pulse, positive phase
  *
- * uo_out[6:0]  → membrane[6:0]   膜電位低 7-bit（7-bit 精度）
- * uo_out[7]    → pulse_neg       Biphasic pulse 負相
+ * uo_out[6:0]  → membrane[6:0]   Membrane potential, low 7 bits (7-bit precision)
+ * uo_out[7]    → pulse_neg       Biphasic pulse, negative phase
  *
- * 注意：params_ready 和 waveform_busy 不對外輸出
- *       參數載入後系統內部自動等待，外部送完 12 bits 後等 1us 即可
+ * Note: params_ready and waveform_busy are internal-only signals, not
+ *       exposed on any pin. The system waits automatically after a
+ *       parameter load; externally you just need to wait 1us after
+ *       shifting in the 12 bits before applying a stimulus current.
  */
 `default_nettype none
 
@@ -34,21 +36,21 @@ module tt_um_lif_neuron (
     input  wire       rst_n
 );
 
-    // 組合 12-bit current
-    // 低 8-bit 來自 ui_in，高 4-bit 來自 uio[5:2]
+    // Assemble the 12-bit current
+    // Low 8 bits from ui_in, high 4 bits from uio[5:2]
     wire [11:0] current = {uio_in[5:2], ui_in[7:0]};
 
-    // 串列參數載入控制線
+    // Serial parameter-load control lines
     wire load_enable = uio_in[0];
     wire serial_data = uio_in[1];
 
-    // 內部信號
+    // Internal signals
     wire [7:0] membrane_out;
     wire       spike_out;
     wire       pulse_pos;
     wire       pulse_neg;
 
-    // 系統模組
+    // System module
     lif_neuron_system system (
         .clk         (clk),
         .reset_n     (rst_n),
@@ -62,22 +64,22 @@ module tt_um_lif_neuron (
         .pulse_neg   (pulse_neg)
     );
 
-    // 輸出接線
-    // uo_out[6:0] = membrane 低 7-bit，uo_out[7] = pulse_neg
+    // Output wiring
+    // uo_out[6:0] = membrane low 7 bits, uo_out[7] = pulse_neg
     assign uo_out[6:0] = membrane_out[6:0];
     assign uo_out[7]   = pulse_neg;
 
-    // uio 輸出
-    assign uio_out[5:0] = 6'b0;      // uio[5:0] 設為輸入，out 值無意義但需要接線
+    // uio outputs
+    assign uio_out[5:0] = 6'b0;      // uio[5:0] are inputs; output value doesn't matter but must be driven
     assign uio_out[6]   = spike_out;
     assign uio_out[7]   = pulse_pos;
 
-    // uio 方向：0~5 輸入，6~7 輸出
-    assign uio_oe[5:0] = 6'b0;  // 輸入
-    assign uio_oe[6]   = 1'b1;       // spike_out 輸出
-    assign uio_oe[7]   = 1'b1;       // pulse_pos 輸出
+    // uio direction: 0-5 input, 6-7 output
+    assign uio_oe[5:0] = 6'b0;  // input
+    assign uio_oe[6]   = 1'b1;       // spike_out output
+    assign uio_oe[7]   = 1'b1;       // pulse_pos output
 
-    // 消除未使用輸入的警告
+    // Silence unused-input warnings
     wire _unused = &{uio_in[7:6], 1'b0};
 
 endmodule
